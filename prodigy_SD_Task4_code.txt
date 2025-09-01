@@ -1,0 +1,89 @@
+# 📌 Sentiment Analysis on Twitter Data (Task-04)
+
+import pandas as pd
+import re
+import matplotlib.pyplot as plt
+import seaborn as sns
+from wordcloud import WordCloud
+import nltk
+from nltk.sentiment.vader import SentimentIntensityAnalyzer
+
+# Download VADER Lexicon
+nltk.download('vader_lexicon')
+
+# 1. Load Dataset
+file_path = "twitter_training.csv"   # update path if needed
+df = pd.read_csv(file_path)
+
+print("Dataset Shape:", df.shape)
+print(df.head())
+
+# 2. Basic Info
+print("\nColumns:", df.columns)
+
+# If dataset has unnamed columns, rename them (adjust as per actual file)
+# Example: (id, entity, sentiment, text)
+df.columns = ["id", "entity", "sentiment", "text"]
+
+# 3. Clean Tweets
+def clean_text(text):
+    text = str(text).lower()
+    text = re.sub(r"http\S+|www\S+", "", text)  # remove URLs
+    text = re.sub(r"@\w+", "", text)            # remove mentions
+    text = re.sub(r"#", "", text)               # remove hashtags
+    text = re.sub(r"[^a-z\s]", "", text)        # keep only letters
+    return text
+
+df["clean_text"] = df["text"].apply(clean_text)
+
+# 4. Sentiment Analysis with VADER
+sia = SentimentIntensityAnalyzer()
+
+df["score"] = df["clean_text"].apply(lambda x: sia.polarity_scores(x)["compound"])
+
+def get_sentiment(score):
+    if score >= 0.05:
+        return "Positive"
+    elif score <= -0.05:
+        return "Negative"
+    else:
+        return "Neutral"
+
+df["predicted_sentiment"] = df["score"].apply(get_sentiment)
+
+print("\nSample Sentiment Predictions:")
+print(df[["text", "predicted_sentiment"]].head())
+
+# 5. Visualization
+
+# Sentiment Distribution
+plt.figure(figsize=(6,4))
+sns.countplot(x=df["predicted_sentiment"], palette="viridis")
+plt.title("Sentiment Distribution")
+plt.xlabel("Sentiment")
+plt.ylabel("Count")
+plt.show()
+
+# WordCloud for Positive Tweets
+positive_text = " ".join(df[df["predicted_sentiment"]=="Positive"]["clean_text"])
+wordcloud = WordCloud(width=800, height=400, background_color="white").generate(positive_text)
+
+plt.figure(figsize=(10,6))
+plt.imshow(wordcloud, interpolation="bilinear")
+plt.axis("off")
+plt.title("WordCloud - Positive Tweets")
+plt.show()
+
+# WordCloud for Negative Tweets
+negative_text = " ".join(df[df["predicted_sentiment"]=="Negative"]["clean_text"])
+wordcloud = WordCloud(width=800, height=400, background_color="black", colormap="Reds").generate(negative_text)
+
+plt.figure(figsize=(10,6))
+plt.imshow(wordcloud, interpolation="bilinear")
+plt.axis("off")
+plt.title("WordCloud - Negative Tweets")
+plt.show()
+
+# 6. Save Processed Data
+df.to_csv("twitter_sentiment_results.csv", index=False)
+print("\n✅ Analysis Completed. Results saved to 'twitter_sentiment_results.csv'")
